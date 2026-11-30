@@ -38,7 +38,7 @@ def test_to_row_stops_on_unexpected_fields():
         load.to_row(attrs, data_year=2023)
 
 
-def test_fetch_year_pages_until_count(monkeypatch):
+def test_fetch_year_pages_until_count(monkeypatch, tmp_path):
     total = 25
     calls = []
 
