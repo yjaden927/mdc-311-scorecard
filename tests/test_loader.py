@@ -53,10 +53,37 @@ def test_fetch_year_pages_until_count(monkeypatch):
         return {"features": [{"attributes": {"ObjectId": i}} for i in ids]}
 
     monkeypatch.setattr(fetch, "get_json", fake_get_json)
+    monkeypatch.setattr(fetch, "RAW_DIR", tmp_path)
     pages = list(fetch.fetch_year(2023))
 
     assert calls == [(0, 10), (10, 10), (20, 10)]
     assert sum(len(p) for p in pages) == total
+
+
+def test_fetch_year_reuses_saved_pages(monkeypatch, tmp_path):
+    total = 25
+    page_calls = []
+
+    def fake_get_json(url, params):
+        if url.endswith("FeatureServer/0"):
+            return {"maxRecordCount": 10}
+        if params.get("returnCountOnly") == "true":
+            return {"count": total}
+        page_calls.append(params["resultOffset"])
+        start, size = params["resultOffset"], params["resultRecordCount"]
+        ids = range(start + 1, min(start + size, total) + 1)
+        return {"features": [{"attributes": {"ObjectId": i}} for i in ids]}
+
+    monkeypatch.setattr(fetch, "get_json", fake_get_json)
+    monkeypatch.setattr(fetch, "RAW_DIR", tmp_path)
+
+    first = list(fetch.fetch_year(2023))
+    assert page_calls == [0, 10, 20]
+
+    page_calls.clear()
+    second = list(fetch.fetch_year(2023))
+    assert page_calls == []          # every page came from disk
+    assert second == first
 
 
 def test_get_json_retries_then_succeeds(monkeypatch):

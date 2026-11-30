@@ -1,8 +1,12 @@
 """Download one year of Miami-Dade 311 requests from the ArcGIS REST API."""
 
+import json
 import time
+from pathlib import Path
 
 import requests
+
+RAW_DIR = Path(__file__).parent.parent / "data" / "raw"
 
 BASE_URL = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services"
 
@@ -62,16 +66,26 @@ def fetch_year(year):
     page_size = get_max_record_count(year)
     print(f"{year}: API count = {total:,}, page size = {page_size}")
 
+    # Each page is saved to data/raw/<year>/ so a failed run can pick up
+    # where it left off instead of downloading everything again.
+    year_dir = Path(RAW_DIR) / str(year)
+    year_dir.mkdir(parents=True, exist_ok=True)
+
     offset = 0
     while offset < total:
-        body = get_json(f"{layer_url(year)}/query", {
-            "where": "1=1",
-            "outFields": "*",
-            "orderByFields": "ObjectId",   # stable order so pages don't overlap
-            "resultOffset": offset,
-            "resultRecordCount": page_size,
-        })
-        page = [feature["attributes"] for feature in body["features"]]
+        page_file = year_dir / f"offset_{offset:07d}_size_{page_size}.json"
+        if page_file.exists():
+            page = json.loads(page_file.read_text())
+        else:
+            body = get_json(f"{layer_url(year)}/query", {
+                "where": "1=1",
+                "outFields": "*",
+                "orderByFields": "ObjectId",   # stable order so pages don't overlap
+                "resultOffset": offset,
+                "resultRecordCount": page_size,
+            })
+            page = [feature["attributes"] for feature in body["features"]]
+            page_file.write_text(json.dumps(page))
         if not page:
             break
         yield page
