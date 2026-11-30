@@ -12,7 +12,10 @@ SERVICE_NAMES = {
     2023: "data_311_2023",  # verified: count = 343,851
 }
 
-MAX_RETRIES = 5
+# Waits are 1, 2, 4, 8, 16, 32, 60s, so a run can survive about 2 minutes
+# of network trouble. (5 retries / 15s was not enough: a DNS blip killed a run.)
+MAX_RETRIES = 8
+MAX_WAIT_SECONDS = 60
 
 
 def layer_url(year):
@@ -39,7 +42,7 @@ def get_json(url, params):
         except (requests.RequestException, RuntimeError, ValueError) as err:
             if attempt == MAX_RETRIES - 1:
                 raise
-            wait = 2 ** attempt
+            wait = min(2 ** attempt, MAX_WAIT_SECONDS)
             print(f"  request failed ({err}); retrying in {wait}s")
             time.sleep(wait)
 
