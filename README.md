@@ -27,6 +27,38 @@ Things I found while loading:
 - `goal_days` is a number in the 2019 data but text in 2020–2023, so I store all years as text (like `"180.0"`) and convert later.
 - Dates come back as UTC. Each year starts at midnight Miami time, so monthly numbers use `America/New_York`.
 
+### Data quality
+
+`sql/002_clean_requests.sql` builds `clean_requests` (one row per ticket, proper types), and `sql/003_quality_checks.sql` counts every problem into `quality_results`. No rows get deleted. Problem rows are flagged or left out of the specific KPI they would break. Percentages are out of all 1,673,260 rows unless noted.
+
+| Check | Rows | % | How I handle it |
+|---|---:|---:|---|
+| Duplicate ticket_id | 0 | 0.00% | None found. The clean table still keeps the latest-updated row if a repeat ever shows up. |
+| Closed status but no close date | 556 | 0.03% | All are `DUP` tickets. They count as closed but have no days_to_close, so they're left out of duration KPIs. |
+| Close before create, same day, close stamped at midnight | 34,863 | 2.08% | Not a real problem: the close only has a date, no time. Counting in calendar days makes these 0 days. |
+| Close before create, same day, other close time | 730 | 0.04% | Also 0 calendar days, so I keep them. |
+| Close before create, 1 calendar day earlier | 354 | 0.02% | Flagged `bad_close_date` (likely a typo) and left out of duration KPIs. |
+| Close before create, 2+ calendar days earlier | 374 | 0.02% | Flagged `bad_close_date` and left out of duration KPIs. |
+| actual_completed_days disagrees with the date math | 0 | 0.00% | The county's field is whole calendar days in Miami time, same as my days_to_close. |
+| Has a close date but no actual_completed_days | 1,881 | 0.11% | I use my own days_to_close, so these still work. |
+| Missing goal_days | 2,020 | 0.12% | Left out of the on-time rate. |
+| Missing priority | 1,766 | 0.11% | Will show as "unknown" when I slice by priority. |
+| Missing channel (method_received) | 1,766 | 0.11% | Will show as "unknown" in the channel mix. |
+
+Closing statuses: `CLOSED`, `CANCEL`, `DUP` and `LIEN` count as closed. `LOCKED`, `WIP`, `OPEN` and `PENDNG` count as still open (`is_open`); those never have a close date.
+
+**Date-only close stamps changed a lot over time.** This is the share of close times stamped at exactly midnight, out of rows with a close date:
+
+| Year | Midnight close stamps | % |
+|---|---:|---:|
+| 2019 | 182,294 / 316,257 | 57.64% |
+| 2020 | 205,627 / 332,125 | 61.91% |
+| 2021 | 131,951 / 338,039 | 39.03% |
+| 2022 | 18,518 / 328,030 | 5.65% |
+| 2023 | 17,704 / 333,140 | 5.31% |
+
+That's about 58% of 2019 closes down to about 5% in 2023, so I count days-to-close in whole calendar days. Even so, comparisons across years need care, because the way closes were recorded changed.
+
 Limits I know about:
 - The data stops in mid-2024 because the county moved 311 to a new system in August 2024, so I only use the full years 2019–2023.
 - The county labels these datasets "beta."
@@ -50,6 +82,9 @@ cp .env.example .env
 
 # 4. Load data and build tables (one year, or several)
 python run_pipeline.py --years 2023
+
+# Rebuild the clean table and quality checks without downloading again
+python run_pipeline.py
 ```
 
 ## Project layout
