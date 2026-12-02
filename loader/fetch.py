@@ -13,6 +13,10 @@ BASE_URL = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services"
 # Each year is its own ArcGIS service. Only years checked with a
 # returnCountOnly query go in here. Add the others after checking them.
 SERVICE_NAMES = {
+    2019: "data_311_2019",  # verified: count = 318,329
+    2020: "data_311_2020",  # verified: count = 335,538
+    2021: "data_311_2021",  # verified: count = 341,706
+    2022: "data_311_2022",  # verified: count = 333,836
     2023: "data_311_2023",  # verified: count = 343,851
 }
 

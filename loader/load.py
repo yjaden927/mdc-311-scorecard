@@ -1,6 +1,10 @@
 """Insert fetched 311 records into the raw_requests table."""
 
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+# The county cuts each year at midnight Miami time, so monthly numbers use this.
+MIAMI = ZoneInfo("America/New_York")
 
 # Field names exactly as the ArcGIS API returns them (checked on the 2023 layer).
 API_FIELDS = [
@@ -30,6 +34,16 @@ def epoch_ms_to_timestamp(value):
     return datetime.fromtimestamp(value / 1000, tz=timezone.utc)
 
 
+def normalize_goal_days(value):
+    """goal_days is a number in 2019 (180) but text in 2020-2023 ("180.0").
+
+    Store every year the same way, as text like "180.0".
+    """
+    if value is None or isinstance(value, str):
+        return value
+    return str(float(value))
+
+
 def to_row(attrs, data_year):
     unexpected = set(attrs) - set(API_FIELDS)
     if unexpected:
@@ -41,6 +55,8 @@ def to_row(attrs, data_year):
         value = attrs.get(name)
         if name in DATE_FIELDS:
             value = epoch_ms_to_timestamp(value)
+        elif name == "goal_days":
+            value = normalize_goal_days(value)
         values.append(value)
     return [data_year] + values
 
